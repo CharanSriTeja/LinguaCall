@@ -99,18 +99,32 @@ async def search_users(
 
 
 async def _authenticate_ws_user(ws: WebSocket) -> User | None:
-    """Authenticate a WebSocket strictly from the HttpOnly JWT cookie."""
+    print("[WS AUTH] Authentication started")
+
     token = ws.cookies.get(COOKIE_NAME)
+
     if not token:
+        print("[WS AUTH] FAILED: Cookie not received")
         return None
+
+    print("[WS AUTH] Cookie received")
+
     try:
         user_id = decode_access_token(token)
-    except ValueError:
+        print("[WS AUTH] JWT decoded successfully")
+    except ValueError as exc:
+        print(f"[WS AUTH] JWT validation failed: {exc}")
         return None
 
     async with AsyncSessionLocal() as db:
-        return await get_user_by_id(db, user_id)
+        user = await get_user_by_id(db, user_id)
 
+    if user is None:
+        print("[WS AUTH] FAILED: User not found in database")
+        return None
+
+    print("[WS AUTH] Authentication successful")
+    return user
 
 async def _schedule_call_timeout(call_id: uuid.UUID) -> None:
     """Expire a ringing call if the callee does not answer in time."""
